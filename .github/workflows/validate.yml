@@ -30,5 +30,11 @@ jobs:
         run: node tests/test_frontend.cjs
       - name: Laufzeitbereiche und Zufallsfilm prüfen
         run: node tests/test_runtime_random.cjs
+      - name: Musik-Zufallswiedergabe
+        run: node tests/test_random_playback.cjs
+      - name: Musik-Frontendfilter
+        run: node tests/test_music_frontend.cjs
+      - name: Musik-Scanner
+        run: python tests/test_music.py
       - name: Manifest-JSON
         run: python -c "import json; from pathlib import Path; json.loads(Path('custom_components/hoffmann_video_ha/manifest.json').read_text())"

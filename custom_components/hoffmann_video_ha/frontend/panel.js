@@ -1,5 +1,5 @@
 /**
- * Hoffmann Medien-Manager Home Assistant V1.0.6
+ * Hoffmann Medien-Manager Home Assistant V1.0.7
  * No AI, no images, no user management, no external servers.
  * Uses authenticated Home Assistant WebSocket and a fresh media-source URL per play.
  */
@@ -58,6 +58,8 @@ class HoffmannVideoHAPanel extends HTMLElement {
     this._musicPlayRequest=0;
     this._musicShuffle=false;
     this._musicRepeat='off';
+    this._musicSingle=false;
+    this._musicQueueIsShuffled=false;
     this._activeTab=new URLSearchParams(window.location.search).get('tab')==='musik'?'musik':'video';
     // Only a local display preference; the central media catalog remains untouched.
     this._selectedFormats = new Set(HoffmannVideoHAPanel.FORMAT_GROUPS.map(g=>g.id));
@@ -151,7 +153,7 @@ video{display:block;width:min(1200px,96vw);max-height:calc(100vh - 130px);backgr
 @media(max-width:980px){.music-layout{grid-template-columns:minmax(0,1fr)}}
 </style>
 <main>
- <header><div><h1>Hoffmann Medien-Manager</h1><div class="meta muted">Version 1.0.6 · Home Assistant · Videos und Musik aus „Meine Medien“</div></div>
+ <header><div><h1>Hoffmann Medien-Manager</h1><div class="meta muted">Version 1.0.7 · Home Assistant · Videos und Musik aus „Meine Medien“</div></div>
  <div class="header-actions" id="videoHeaderActions"><button type="button" id="random" class="button" disabled title="Zufallsfilm aus den aktuellen Such- und Filterergebnissen auswählen">🎲 Zufallsfilm</button><button type="button" id="scan" class="button">↻ Filme neu einlesen</button></div></header>
  <nav class="media-tabs" role="tablist" aria-label="Medienart"><button type="button" id="tabVideo" role="tab" aria-selected="true">🎬 Videos</button><button type="button" id="tabMusic" role="tab" aria-selected="false">♫ Musik</button><a class="button" href="/" title="Zurück zum Home-Assistant-Dashboard">⌂ Dashboard</a></nav>
  <section id="videoSection" role="tabpanel">
@@ -175,7 +177,7 @@ video{display:block;width:min(1200px,96vw);max-height:calc(100vh - 130px);backgr
  <div class="paging" id="paging"><button type="button" id="prev" class="button">← Zurück</button><span id="pageinfo"></span><button type="button" id="next" class="button">Weiter →</button></div>
  </section>
  <section id="musicSection" role="tabpanel" hidden>
- <div class="header-actions" style="justify-content:flex-end;margin:9px 0"><button type="button" id="musicRandom" class="button">🎲 Zufallstitel</button><button type="button" id="musicScan" class="button">↻ Musik neu einlesen</button></div>
+ <div class="header-actions" style="justify-content:flex-end;margin:9px 0"><button type="button" id="musicRandom" class="button" title="Einen zufällig ausgewählten Titel abspielen und danach stoppen">🎲 Zufallstitel (1 Lied)</button><button type="button" id="musicRandomContinuous" class="button" title="Alle gefilterten Titel in zufälliger Reihenfolge abspielen">🔀 Zufallsmix</button><button type="button" id="musicScan" class="button">↻ Musik neu einlesen</button></div>
  <div id="musicStatus" class="status muted" role="status">Musikbibliothek wird beim ersten Öffnen geladen …</div>
  <div class="music-controls">
   <input type="search" id="musicSearch" placeholder="Titel, Interpret, Album oder Ordner suchen …" aria-label="Musik suchen">
@@ -493,7 +495,18 @@ video{display:block;width:min(1200px,96vw);max-height:calc(100vh - 130px);backgr
     this.$('musicRandom').addEventListener('click',()=>{
       if(!this._musicFiltered.length)return;
       const track=this._musicFiltered[Math.floor(Math.random()*this._musicFiltered.length)];
-      void this._startMusic(track,this._musicFiltered.map(x=>x.id));
+      // "Zufallstitel" is a single-song action, not a whole-library queue.
+      void this._startMusic(track,[track.id],{single:true});
+    });
+    this.$('musicRandomContinuous').addEventListener('click',()=>{
+      if(!this._musicFiltered.length)return;
+      // Fisher-Yates: each matching song occurs only once until the queue ends.
+      const ids=this._musicFiltered.map(x=>x.id);
+      for(let i=ids.length-1;i>0;i--){
+        const j=Math.floor(Math.random()*(i+1));
+        [ids[i],ids[j]]=[ids[j],ids[i]];
+      }
+      void this._startMusic(this._musicById.get(ids[0]),ids,{randomQueue:true});
     });
     this.$('musicBack').addEventListener('click',()=>this._nextMusic(-1));
     this.$('musicForward').addEventListener('click',()=>this._nextMusic(1));
@@ -512,6 +525,8 @@ video{display:block;width:min(1200px,96vw);max-height:calc(100vh - 130px);backgr
       this.$('musicRepeat').textContent=({off:'🔁 Aus',all:'🔁 Alle',one:'🔂 Titel'})[this._musicRepeat];
     });
     this.$('audio').addEventListener('ended',()=>{
+      // A random *single* track always stops, even if repeat is enabled.
+      if(this._musicSingle){this._stopMusic();return;}
       if(this._musicRepeat==='one'){this.$('audio').currentTime=0;void this.$('audio').play();}
       else this._nextMusic(1,true);
     });
@@ -651,6 +666,7 @@ video{display:block;width:min(1200px,96vw);max-height:calc(100vh - 130px);backgr
     this.$('musicEmpty').hidden=this._musicFiltered.length>0;
     this.$('musicCount').textContent=`${this._musicFiltered.length.toLocaleString('de-DE')} von ${this._musicLibrary.length.toLocaleString('de-DE')} Titeln`;
     this.$('musicRandom').disabled=!this._musicFiltered.length;
+    this.$('musicRandomContinuous').disabled=!this._musicFiltered.length;
     this.$('musicPaging').hidden=pageCount===1;
     this.$('musicPageInfo').textContent=`Seite ${this._musicPage+1} von ${pageCount}`;
     this.$('musicPrev').disabled=this._musicPage===0;
@@ -702,7 +718,7 @@ video{display:block;width:min(1200px,96vw);max-height:calc(100vh - 130px);backgr
       this._renderMusicPlaylist();
     }catch(e){this._musicMessage(`Playlist: ${e?.message||e}`,true);}
   }
-  async _startMusic(track,queueIds){
+  async _startMusic(track,queueIds,options={}){
     if(!track)return;
     this._musicPlayRequest++;
     const serial=this._musicPlayRequest;
@@ -715,6 +731,10 @@ video{display:block;width:min(1200px,96vw);max-height:calc(100vh - 130px);backgr
       const audio=this.$('audio');
       this._musicQueue=Array.isArray(queueIds)&&queueIds.length?queueIds:[track.id];
       this._musicQueueIndex=this._musicQueue.indexOf(track.id);
+      this._musicSingle=options.single===true;
+      this._musicQueueIsShuffled=options.randomQueue===true;
+      this.$('musicBack').disabled=this._musicSingle;
+      this.$('musicForward').disabled=this._musicSingle;
       this._musicPlayingId=track.id;
       this.$('musicNow').textContent=`♫ ${track.title} – ${track.artist||'Interpret unbekannt'}`;
       this.$('musicDock').hidden=false;
@@ -724,12 +744,13 @@ video{display:block;width:min(1200px,96vw);max-height:calc(100vh - 130px);backgr
     }catch(e){this._musicMessage(`Titel konnte nicht gestartet werden: ${e?.message||e}`,true);}
   }
   _nextMusic(direction,fromEnded=false){
+    if(this._musicSingle){if(fromEnded)this._stopMusic();return;}
     if(!this._musicQueue.length)return;
     const list=this._musicQueue.filter(id=>this._musicById.has(id));
     if(!list.length)return;
     const current=list.indexOf(this._musicPlayingId);
     let next;
-    if(this._musicShuffle&&direction>0&&list.length>1){
+    if(this._musicShuffle&&!this._musicQueueIsShuffled&&direction>0&&list.length>1){
       next=Math.floor(Math.random()*(list.length-1));if(next>=current)next++;
     }else{
       next=current+direction;
@@ -739,7 +760,7 @@ video{display:block;width:min(1200px,96vw);max-height:calc(100vh - 130px);backgr
         next=0;
       }
     }
-    void this._startMusic(this._musicById.get(list[next]),list);
+    void this._startMusic(this._musicById.get(list[next]),list,{randomQueue:this._musicQueueIsShuffled});
   }
   _stopMusic(){
     this._musicPlayRequest++;
@@ -747,6 +768,12 @@ video{display:block;width:min(1200px,96vw);max-height:calc(100vh - 130px);backgr
     this.$('musicNow').textContent='Keine Musik ausgewählt';
     this.$('musicDock').hidden=true;
     this._musicPlayingId='';
+    this._musicQueue=[];
+    this._musicQueueIndex=-1;
+    this._musicSingle=false;
+    this._musicQueueIsShuffled=false;
+    this.$('musicBack').disabled=false;
+    this.$('musicForward').disabled=false;
   }
 
 }

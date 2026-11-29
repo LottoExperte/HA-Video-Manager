@@ -1,0 +1,30 @@
+HOFFMANN MEDIEN-MANAGER HOME ASSISTANT V1.0.7
+===========================================
+
+Dieses Komplettpaket aktualisiert V1.0.6 im bereits bestehenden GitHub-Repository
+https://github.com/LottoExperte/HA-Video-Manager
+
+1. ZIP entpacken und alle Dateien ins lokale Git-Repository kopieren.
+2. UPDATE-GITHUB-v1.0.7.ps1 in PowerShell ausfuehren.
+3. Auf GitHub Release v1.0.7 veroeffentlichen.
+4. Im Home-Assistant-Marketplace aktualisieren und Home Assistant neu starten.
+5. Keine Konfigurationsaenderung erforderlich. Medienpfade und Playlists bleiben erhalten.
+6. Im Tab Musik den Knopf "Zufallstitel (1 Lied)" testen. Wiedergabe stoppt nach
+   einem Lied; "Zufallsmix" spielt die aktuell gefilterten Lieder zufaellig durch.
+
+
+KIOSK-MODUS
+-----------
+Video-Tab: /hoffmann-video
+Musik-Tab: /hoffmann-video?tab=musik
+Home-Assistant-Dashboard-Schaltflaeche: tap_action / navigate zu dieser Adresse.
+
+Musik/Video-Dateien und Neben-Dateien (.nfo, .music.json) werden NICHT geaendert.
+Playlists werden zentral in Home Assistants .storage gesichert; eigene
+Playlistdateien oder bestehende Playlists des PC-Musikmanagers werden noch
+NICHT automatisch eingelesen.
+
+HINWEIS: Die lokale Browseransicht wurde getestet, aber noch nicht live
+mit Home Assistant und der echten Medienfreigabe auf deinem Raspberry.
+
+V1.0.7: Zufallstitel spielt nur ein Lied, Zufallsmix laeuft als Zufallswarteschlange.

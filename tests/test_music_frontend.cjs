@@ -20,5 +20,5 @@ values.musicBpmMax='';values.musicRating='';p._filterMusic();assert.equal(p._mus
 values.musicSearch='mamma';values.musicBpmMin='';p._filterMusic();assert.deepEqual(Array.from(p._musicFiltered,x=>x.id),['b']);
 assert.match(code,/media_source\/resolve_media/);
 assert.match(code,/id="musicSection"/);
-assert.match(code,/Version 1\.0\.6/);
+assert.match(code,/Version 1\.0\.7/);
 console.log('OK: Musik-Tabs, Tanz-, BPM-, Bewertungs- und Suchfilter');

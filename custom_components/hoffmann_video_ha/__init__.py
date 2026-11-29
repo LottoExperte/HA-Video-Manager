@@ -1,4 +1,4 @@
-"""Hoffmann Medien-Manager V1.0.6: video + music on HA media sources."""
+"""Hoffmann Medien-Manager V1.0.7: video + music on HA media sources."""
 from __future__ import annotations
 
 import asyncio
@@ -293,7 +293,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
         hass,
         webcomponent_name="hoffmann-video-ha-panel",
         frontend_url_path="hoffmann-video",
-        module_url="/hoffmann_video_ha/panel.js?v=1.0.6-musik-playlists",
+        module_url="/hoffmann_video_ha/panel.js?v=1.0.7-zufallstitel-einzeln",
         sidebar_title="Medien-Manager",
         sidebar_icon="mdi:filmstrip",
         require_admin=False,

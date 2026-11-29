@@ -1,6 +1,6 @@
 # Hoffmann Medien-Manager für Home Assistant
 
-Eine schlanke, bildfreie Video- und Musikbibliothek für Home Assistant. Version **1.0.6** (Testversion).
+Eine schlanke, bildfreie Video- und Musikbibliothek für Home Assistant. Version **1.0.7** (Testversion).
 
 Diese Integration liest Videodateien mit XML-NFO und optional Musikdateien mit `.music.json` aus bestehenden Home-Assistant-Medienfreigaben. Die Filmdaten werden weiterhin im **Hoffmann Video-Manager**, die Musikmetadaten im **Hoffmann Musik-Manager** gepflegt.
 
@@ -52,6 +52,13 @@ hoffmann_video_ha:
 
 Wenn dieselbe Integration bereits manuell unter `/config/custom_components/hoffmann_video_ha` installiert wurde, vor einem Wechsel zu Marketplace-Konfiguration und Home Assistant sichern, und keine zweite Kopie parallel installieren. Der Marketplace verwaltet dieselben Integrationsdateien.
 
+
+## Wiedergabe: Zufallstitel oder Zufallsmix (V1.0.7)
+
+- **🎲 Zufallstitel (1 Lied):** Wählt einen Titel aus den aktuellen Such-/Filterergebnissen und **stoppt nach diesem Lied** automatisch. Auch eine zuvor eingestellte Wiederholung startet hier keine weiteren Songs.
+- **🔀 Zufallsmix:** Spielt alle momentan passenden Titel in zufälliger Reihenfolge ab. Jeder Song steht einmal in der Warteschlange. Am Ende stoppt die Wiedergabe (außer wenn explizit „Wiederholen: Alle“ gewählt wurde).
+- **▶ Playlist abspielen:** Behält den bisherigen Playlist-Modus. **▶** in der Musiktabelle bleibt ebenfalls eine fortlaufende Wiedergabe entlang der aktuellen Titelliste.
+- Die Bedienelemente „Stopp“, „Zufall“, „Wiederholen“ und die zentral gespeicherten Playlists bleiben bestehen. Die Musikdateien und `.music.json`-Zusatzdateien werden nicht geändert.
 
 ## Musik und Playlists – neu ab V1.0.6
 
@@ -174,4 +181,4 @@ Weitere Versionen werden als Änderung im GitHub-Repository und **GitHub-Release
 - Wiedergabe funktioniert nur unter **Medien**: Fehlermeldung aus dem Video-Manager notieren; keine `authSig`-URLs, Zugangsdaten oder Tokens weitergeben.
 - NFO geändert: Im Panel **Filme neu einlesen** anklicken.
 
-**Status V1.0.6:** Python-/JavaScript-Syntax, NFO-Scan, `.music.json`-Scan, alte Video-Filter sowie Musikfilter und Playlist-UI in einem lokalen Testbrowser geprüft. Ein Live-Test auf dem Raspberry/Home Assistant und mit der echten Samba-Musikfreigabe steht noch aus.
+**Status V1.0.7:** Python-/JavaScript-Syntax, NFO-Scan, `.music.json`-Scan, alte Video-Filter sowie Musikfilter und Playlist-UI in einem lokalen Testbrowser geprüft. Ein Live-Test auf dem Raspberry/Home Assistant und mit der echten Samba-Musikfreigabe steht noch aus.

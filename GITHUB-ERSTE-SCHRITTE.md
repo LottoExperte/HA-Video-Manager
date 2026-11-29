@@ -1,15 +1,12 @@
-# Hoffmann Medien-Manager – GitHub-Update V1.0.6
+# Hoffmann Medien-Manager – GitHub-Update V1.0.7
 
-Die nächste Version nach **V1.0.5** vereint die bisherigen Video-Funktionen und eine neue Musikbibliothek. Es ist ein **vollständiges Repository-Update** für `LottoExperte/HA-Video-Manager`; die bisherige Domain `hoffmann_video_ha` und der Seitenpfad `/hoffmann-video` bleiben bestehen.
+Dieses Update ergänzt die bereits vorhandene Video- und Musikbibliothek aus **V1.0.6** um eine eindeutig getrennte Einzeltitel- und Zufallswiedergabe. Es ist ein **vollständiges Repository-Update** für `LottoExperte/HA-Video-Manager`; die bisherige Domain `hoffmann_video_ha` und der Seitenpfad `/hoffmann-video` bleiben bestehen.
 
-## Neu in V1.0.6
+## Neu in V1.0.7
 
-- Tabs **🎬 Videos** und **♫ Musik**.
-- Musikordner rekursiv über eine zusätzliche Home-Assistant-Samba-Medienfreigabe einlesen.
-- Vorhandene **`.music.json`-Zusatzdateien** aus dem PC-Musik-Manager lesen: Interpret, Titel, Album, Jahr, Genre, BPM, Tanzart und 1–5-Sterne-Bewertung.
-- Suche und Filter, Musikplayer, Zufallstitel und Wiedergabereihenfolge.
-- Gemeinsame Home-Assistant-Playlists mit Erstellen/Umbenennen/Löschen/Hinzufügen/Entfernen/Umsortieren.
-- Zusätzlicher **Dashboard-Zurück-Link** für Kiosk-Anzeigen.
+- „Zufallstitel“ spielt **ein einziges Lied** und stoppt danach.
+- Neuer Button „Zufallsmix“ spielt die gefilterten Titel zufällig durch.
+- Video- und Musikbibliothek, Playlist-Verwaltung und NFO-/Musik-Zusatzdaten bleiben unverändert.
 
 Keine Bilddateien, keine neue KI-Anbindung und keine separaten Benutzerkonten. Die vorhandenen Videofunktionen einschließlich Filmbewertungen, NFO, Laufzeitfilter und Zufallsfilm bleiben erhalten.
 
@@ -19,12 +16,12 @@ Keine Bilddateien, keine neue KI-Anbindung und keine separaten Benutzerkonten. D
 2. Im Repository starten:
 
    ```powershell
-   powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\UPDATE-GITHUB-v1.0.6.ps1"
+   powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\UPDATE-GITHUB-v1.0.7.ps1"
    ```
 
-3. Auf https://github.com/LottoExperte/HA-Video-Manager/releases/new das Tag **`v1.0.6`** wählen und als normales Release veröffentlichen.
+3. Auf https://github.com/LottoExperte/HA-Video-Manager/releases/new das Tag **`v1.0.7`** wählen und als normales Release veröffentlichen.
 4. Home Assistant → Marketplace: Update installieren. **Home Assistant neu starten**, Browser gegebenenfalls mit Strg+Umschalt+R neu laden.
-5. In der Home-Assistant-Konfiguration `music_root` für die **tatsächlich eingebundene** Musikfreigabe ergänzen (siehe README), erneut HA starten und den Musik-Tab öffnen. **„Musik neu einlesen“** übernimmt später neue `.music.json`-Dateien.
+5. Im Musik-Tab testen: **„Zufallstitel (1 Lied)“** stoppt nach einem Lied; **„Zufallsmix“** spielt die gefilterte Musikauswahl in zufälliger Reihenfolge. Bestehende Musikpfade und Playlists müssen nicht geändert werden.
 
 **ACHTUNG:** Musikpfad nicht raten. Falls unbekannt, den Musik-Tab zunächst ohne `music_root` installieren; die Videos bleiben funktionsfähig. Auf `/media` bitte den tatsächlichen Mount der HA-Medienfreigabe prüfen.
 

@@ -1,7 +1,7 @@
 {
   "domain": "hoffmann_video_ha",
   "name": "Hoffmann Medien-Manager für Home Assistant",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "documentation": "https://github.com/LottoExperte/HA-Video-Manager",
   "dependencies": [
     "frontend",
