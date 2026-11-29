@@ -1,5 +1,5 @@
 /**
- * Hoffmann Medien-Manager Home Assistant V1.0.7
+ * Hoffmann Medien-Manager Home Assistant V1.0.8
  * No AI, no images, no user management, no external servers.
  * Uses authenticated Home Assistant WebSocket and a fresh media-source URL per play.
  */
@@ -142,6 +142,10 @@ video{display:block;width:min(1200px,96vw);max-height:calc(100vh - 130px);backgr
 .music-player audio{width:100%;margin-top:6px;min-height:42px}
 .music-player-controls{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .music-player-controls .now{flex:1;min-width:170px;overflow-wrap:anywhere;font-size:13px}
+.music-queue-info{display:flex;align-items:baseline;gap:4px 16px;flex-wrap:wrap;margin:8px 0 2px;padding:7px 10px;border-radius:7px;background:var(--secondary-background-color,#f2f4f6);font-size:12px}
+.music-queue-info[hidden]{display:none}
+.music-queue-progress{font-weight:650;white-space:nowrap}
+.music-queue-next{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
 .music-buttons{display:flex;gap:6px;flex-wrap:wrap}
 .music-buttons button{padding:5px 9px;min-height:30px}
 .music-controls{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
@@ -153,7 +157,7 @@ video{display:block;width:min(1200px,96vw);max-height:calc(100vh - 130px);backgr
 @media(max-width:980px){.music-layout{grid-template-columns:minmax(0,1fr)}}
 </style>
 <main>
- <header><div><h1>Hoffmann Medien-Manager</h1><div class="meta muted">Version 1.0.7 · Home Assistant · Videos und Musik aus „Meine Medien“</div></div>
+ <header><div><h1>Hoffmann Medien-Manager</h1><div class="meta muted">Version 1.0.8 · Home Assistant · Videos und Musik aus „Meine Medien“</div></div>
  <div class="header-actions" id="videoHeaderActions"><button type="button" id="random" class="button" disabled title="Zufallsfilm aus den aktuellen Such- und Filterergebnissen auswählen">🎲 Zufallsfilm</button><button type="button" id="scan" class="button">↻ Filme neu einlesen</button></div></header>
  <nav class="media-tabs" role="tablist" aria-label="Medienart"><button type="button" id="tabVideo" role="tab" aria-selected="true">🎬 Videos</button><button type="button" id="tabMusic" role="tab" aria-selected="false">♫ Musik</button><a class="button" href="/" title="Zurück zum Home-Assistant-Dashboard">⌂ Dashboard</a></nav>
  <section id="videoSection" role="tabpanel">
@@ -206,6 +210,7 @@ video{display:block;width:min(1200px,96vw);max-height:calc(100vh - 130px);backgr
 </main>
 <div id="musicDock" class="music-player" hidden>
  <div class="music-player-controls"><strong class="now" id="musicNow">Keine Musik ausgewählt</strong><div class="music-buttons"><button type="button" class="button" id="musicBack">⏮</button><button type="button" class="button" id="musicPlayPause">▶/⏸</button><button type="button" class="button" id="musicForward">⏭</button><button type="button" class="button" id="musicShuffle">🔀 Aus</button><button type="button" class="button" id="musicRepeat">🔁 Aus</button><button type="button" class="button" id="musicStop">■ Stopp</button></div></div>
+ <div id="musicQueueInfo" class="music-queue-info" role="status" aria-live="polite" hidden><span id="musicQueueProgress" class="music-queue-progress"></span><span id="musicQueueNext" class="music-queue-next"></span></div>
  <audio id="audio" controls preload="metadata"></audio><div id="musicPlayerError" class="music-muted" role="status"></div>
 </div>
 <dialog id="details"><h2 id="detailTitle"></h2><dl class="detail" id="detailFields"></dl><div class="plot" id="detailPlot"></div><div class="detail-foot"><a id="imdbLink" target="_blank" rel="noopener noreferrer" hidden>IMDb öffnen</a><button type="button" class="button primary" id="detailPlay">▶ Abspielen</button><button type="button" class="button" id="detailClose">Schließen</button></div></dialog>
@@ -519,10 +524,12 @@ video{display:block;width:min(1200px,96vw);max-height:calc(100vh - 130px);backgr
       this._musicShuffle=!this._musicShuffle;
       this.$('musicShuffle').textContent=this._musicShuffle?'🔀 An':'🔀 Aus';
       this.$('musicShuffle').setAttribute('aria-pressed',String(this._musicShuffle));
+      this._renderMusicQueueStatus();
     });
     this.$('musicRepeat').addEventListener('click',()=>{
       this._musicRepeat=({off:'all',all:'one',one:'off'})[this._musicRepeat];
       this.$('musicRepeat').textContent=({off:'🔁 Aus',all:'🔁 Alle',one:'🔂 Titel'})[this._musicRepeat];
+      this._renderMusicQueueStatus();
     });
     this.$('audio').addEventListener('ended',()=>{
       // A random *single* track always stops, even if repeat is enabled.
@@ -737,11 +744,47 @@ video{display:block;width:min(1200px,96vw);max-height:calc(100vh - 130px);backgr
       this.$('musicForward').disabled=this._musicSingle;
       this._musicPlayingId=track.id;
       this.$('musicNow').textContent=`♫ ${track.title} – ${track.artist||'Interpret unbekannt'}`;
+      this._renderMusicQueueStatus();
       this.$('musicDock').hidden=false;
       this.$('musicPlayerError').textContent='';
       audio.src=url.href;audio.load();
       try{await audio.play();}catch{this.$('musicPlayerError').textContent='Falls der Browser die automatische Wiedergabe blockiert, bitte direkt auf ▶ im Player klicken.';}
     }catch(e){this._musicMessage(`Titel konnte nicht gestartet werden: ${e?.message||e}`,true);}
+  }
+  _renderMusicQueueStatus(){
+    const panel=this.$('musicQueueInfo');
+    const ids=this._musicQueue.filter(id=>this._musicById.has(id));
+    const index=ids.indexOf(this._musicPlayingId);
+    if(index<0){
+      panel.hidden=true;
+      this.$('musicQueueProgress').textContent='';
+      this.$('musicQueueNext').textContent='';
+      return;
+    }
+    panel.hidden=false;
+    const label=this._musicSingle?'🎲 Zufallstitel':this._musicQueueIsShuffled?'🔀 Zufallsmix':'♫ Titelliste';
+    const remaining=Math.max(0,ids.length-index-1);
+    this.$('musicQueueProgress').textContent=`${label} · Titel ${index+1} von ${ids.length} · noch ${remaining}`;
+    let nextText;
+    if(this._musicSingle){
+      nextText='Danach: Wiedergabe endet';
+    }else if(this._musicRepeat==='one'){
+      nextText='Als Nächstes: Dieser Titel wird wiederholt';
+    }else if(this._musicShuffle&&!this._musicQueueIsShuffled&&ids.length>1){
+      // Normal playlists in shuffle mode choose the next track only at skip time.
+      nextText='Als Nächstes: Zufälliger Titel';
+    }else{
+      const nextIndex=index+1;
+      if(nextIndex>=ids.length&&this._musicRepeat!=='all'){
+        nextText='Danach: Wiedergabe endet';
+      }else{
+        const next=this._musicById.get(ids[nextIndex<ids.length?nextIndex:0]);
+        const person=next?.artist||'Interpret unbekannt';
+        nextText=`Als Nächstes: ${person} – ${next?.title||'Unbekannter Titel'}`;
+        if(nextIndex>=ids.length)nextText+=' (Wiederholung)';
+      }
+    }
+    this.$('musicQueueNext').textContent=nextText;
   }
   _nextMusic(direction,fromEnded=false){
     if(this._musicSingle){if(fromEnded)this._stopMusic();return;}
@@ -774,6 +817,7 @@ video{display:block;width:min(1200px,96vw);max-height:calc(100vh - 130px);backgr
     this._musicQueueIsShuffled=false;
     this.$('musicBack').disabled=false;
     this.$('musicForward').disabled=false;
+    this._renderMusicQueueStatus();
   }
 
 }

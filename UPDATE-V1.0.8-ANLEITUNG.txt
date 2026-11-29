@@ -1,0 +1,35 @@
+HOFFMANN MEDIEN-MANAGER v1.0.8 – MIX-ANZEIGE
+=============================================
+
+NEU: Der Player zeigt beim Zufallsmix "Titel x von y", die Anzahl der
+noch folgenden Lieder und den naechsten Song mit Interpret an.
+Beim letzten Lied erscheint die Information, dass die Wiedergabe endet,
+sofern "Wiederholen: Alle" nicht aktiv ist.
+
+GITHUB / RELEASE
+1. Das komplette ZIP entpacken und den Inhalt in dein lokales Git-Repository
+   "HA-Video-Manager" kopieren (nicht als Unterordner).
+2. PowerShell im Repository oeffnen und starten:
+   powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\UPDATE-GITHUB-v1.0.8.ps1"
+3. Mit angemeldetem GitHub CLI (gh) erstellt das Skript einen Commit,
+   den Git-Tag v1.0.8 und das regulaere GitHub-Release automatisch.
+   Ohne gh wird der Tag hochgeladen, und du musst auf
+   https://github.com/LottoExperte/HA-Video-Manager/releases/new
+   das Tag v1.0.8 auswaehlen und "Publish release" klicken.
+   WICHTIG: Nicht "Draft" und nicht "Pre-release" verwenden.
+4. Im Home-Assistant-Marketplace auf v1.0.8 aktualisieren.
+   Home Assistant danach neu starten.
+5. Unter Musik -> Zufallsmix pruefen: Gesamtzahl und folgender Titel
+   muessen unter dem aktuellen Titel im Player erscheinen.
+
+Versionsvergleich:
+- manifest.json: 1.0.8
+- Versionsanzeige der App: Version 1.0.8
+- Git-Tag und regulaeres GitHub-Release: v1.0.8
+- Cache-Parameter panel.js: v=1.0.8-mixstatus
+
+Keine Konfigurationsaenderungen notwendig. Musikdateien, .music.json,
+Filmdateien, Playlists und Medienpfade bleiben unberuehrt.
+
+Hinweis: Quellcode- und automatisierte Tests erfolgreich. Kein Live-Test
+auf dem Home-Assistant-System durchgefuehrt.

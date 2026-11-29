@@ -20,7 +20,7 @@ for(const value of ['0-30','30-60','60-90','90-180','over180','unknown']){
 }
 assert.match(source,/id="random"/);
 assert.match(source,/id="detailPlay"/);
-assert.match(source,/Version 1\.0\.7/);
+assert.match(source,/Version 1\.0\.8/);
 const p=Object.create(Panel.prototype);
 p._selectedFormats=new Set(Panel.FORMAT_GROUPS.map(g=>g.id));
 p._library=[

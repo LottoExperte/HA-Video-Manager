@@ -1,6 +1,6 @@
 # Hoffmann Medien-Manager für Home Assistant
 
-Eine schlanke, bildfreie Video- und Musikbibliothek für Home Assistant. Version **1.0.7** (Testversion).
+Eine schlanke, bildfreie Video- und Musikbibliothek für Home Assistant. Version **1.0.8** (Testversion).
 
 Diese Integration liest Videodateien mit XML-NFO und optional Musikdateien mit `.music.json` aus bestehenden Home-Assistant-Medienfreigaben. Die Filmdaten werden weiterhin im **Hoffmann Video-Manager**, die Musikmetadaten im **Hoffmann Musik-Manager** gepflegt.
 
@@ -53,7 +53,11 @@ hoffmann_video_ha:
 Wenn dieselbe Integration bereits manuell unter `/config/custom_components/hoffmann_video_ha` installiert wurde, vor einem Wechsel zu Marketplace-Konfiguration und Home Assistant sichern, und keine zweite Kopie parallel installieren. Der Marketplace verwaltet dieselben Integrationsdateien.
 
 
-## Wiedergabe: Zufallstitel oder Zufallsmix (V1.0.7)
+## Fortschritt und nächster Titel im Musikplayer (neu V1.0.8)
+
+Beim Start von **🔀 Zufallsmix** zeigt der Musikplayer unter dem laufenden Song **„Titel x von y“**, **„noch z“** und **„Als Nächstes: Interpret – Titel“**. Die Vorschau entspricht der tatsächlichen, einmalig gemischten Warteschlange. Bei Ende des Mixes steht „Danach: Wiedergabe endet“, bei aktivierter Wiederholung „Alle“ wird der nächste Durchlauf angekündigt. Einzel-Zufallstitel stoppen weiterhin nach einem Lied. Auch normale Titellisten und Playlists erhalten die Fortschrittsanzeige. Die Anzeige betrifft nur den Musikplayer; die Musikdateien bleiben unangetastet.
+
+## Wiedergabe: Zufallstitel oder Zufallsmix (V1.0.8)
 
 - **🎲 Zufallstitel (1 Lied):** Wählt einen Titel aus den aktuellen Such-/Filterergebnissen und **stoppt nach diesem Lied** automatisch. Auch eine zuvor eingestellte Wiederholung startet hier keine weiteren Songs.
 - **🔀 Zufallsmix:** Spielt alle momentan passenden Titel in zufälliger Reihenfolge ab. Jeder Song steht einmal in der Warteschlange. Am Ende stoppt die Wiedergabe (außer wenn explizit „Wiederholen: Alle“ gewählt wurde).
@@ -181,4 +185,4 @@ Weitere Versionen werden als Änderung im GitHub-Repository und **GitHub-Release
 - Wiedergabe funktioniert nur unter **Medien**: Fehlermeldung aus dem Video-Manager notieren; keine `authSig`-URLs, Zugangsdaten oder Tokens weitergeben.
 - NFO geändert: Im Panel **Filme neu einlesen** anklicken.
 
-**Status V1.0.7:** Python-/JavaScript-Syntax, NFO-Scan, `.music.json`-Scan, alte Video-Filter sowie Musikfilter und Playlist-UI in einem lokalen Testbrowser geprüft. Ein Live-Test auf dem Raspberry/Home Assistant und mit der echten Samba-Musikfreigabe steht noch aus.
+**Status V1.0.8:** Python-/JavaScript-Syntax, NFO-Scan, `.music.json`-Scan, alte Video-Filter sowie Musikfilter und Playlist-UI sowie Mix-Vorschau mit automatisierten Tests geprüft. Ein Live-Test auf dem Raspberry/Home Assistant und mit der echten Samba-Musikfreigabe steht noch aus.

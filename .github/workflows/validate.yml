@@ -32,6 +32,8 @@ jobs:
         run: node tests/test_runtime_random.cjs
       - name: Musik-Zufallswiedergabe
         run: node tests/test_random_playback.cjs
+      - name: Mix-Anzeige und Vorschau
+        run: node tests/test_mix_status.cjs
       - name: Musik-Frontendfilter
         run: node tests/test_music_frontend.cjs
       - name: Musik-Scanner
