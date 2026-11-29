@@ -1,5 +1,5 @@
 /**
- * Hoffmann Video-Manager Home Assistant V1.0.5
+ * Hoffmann Medien-Manager Home Assistant V1.0.6
  * No AI, no images, no user management, no external servers.
  * Uses authenticated Home Assistant WebSocket and a fresh media-source URL per play.
  */
@@ -43,6 +43,22 @@ class HoffmannVideoHAPanel extends HTMLElement {
     this._busy = false;
     this._lastRandomId = null;
     this._detailFilm = null;
+    this._musicLibrary=[];
+    this._musicFiltered=[];
+    this._musicById=new Map();
+    this._musicPage=0;
+    this._musicPageSize=70;
+    this._musicBusy=false;
+    this._musicLoaded=false;
+    this._musicPlaylists=[];
+    this._musicPlaylistId='standard';
+    this._musicQueue=[];
+    this._musicQueueIndex=-1;
+    this._musicPlayingId='';
+    this._musicPlayRequest=0;
+    this._musicShuffle=false;
+    this._musicRepeat='off';
+    this._activeTab=new URLSearchParams(window.location.search).get('tab')==='musik'?'musik':'video';
     // Only a local display preference; the central media catalog remains untouched.
     this._selectedFormats = new Set(HoffmannVideoHAPanel.FORMAT_GROUPS.map(g=>g.id));
     try {
@@ -58,17 +74,23 @@ class HoffmannVideoHAPanel extends HTMLElement {
     if (this.isConnected && this._ready && !this._started) {
       this._started = true;
       void this._load(false);
+      if(this._activeTab==='musik')void this._loadMusic(false);
     }
   }
   get hass() { return this._hass; }
   connectedCallback() {
     if (!this._ready) this._init();
-    if (this._hass && !this._started) {
+    if(this._hass && !this._started) {
       this._started = true;
       void this._load(false);
+      if(this._activeTab==='musik')void this._loadMusic(false);
     }
   }
-  disconnectedCallback() { this._stopPlayer(); }
+  disconnectedCallback() {
+    this._stopPlayer();
+    if(this._ready){this.$('audio').pause();this.$('audio').removeAttribute('src');}
+    if(this._escHandler)window.removeEventListener('keydown',this._escHandler);
+  }
   _init() {
     const s = this.shadowRoot;
     s.innerHTML = `
@@ -101,10 +123,38 @@ a{color:var(--primary-color,#1976d2)}
 .overlay[hidden], [hidden]{display:none!important}.playerbar{width:min(1200px,96vw);display:flex;justify-content:space-between;align-items:center;gap:10px}.playerbar strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 video{display:block;width:min(1200px,96vw);max-height:calc(100vh - 130px);background:#000}.overlay button{color:#fff;background:#333;border:1px solid #777;border-radius:7px;padding:8px 13px}.playerror{font-size:13px;text-align:center;color:#ffe6c0;max-width:900px}
 @media(max-width:750px){table{min-width:0}main{padding:12px 9px 25px}h1{font-size:19px}th,td{padding:8px}.toolbar{gap:6px}.toolbar input{flex-basis:100%}.actions button{font-size:12px}.hide-sm{display:none}}
+
+.media-tabs{display:flex;gap:8px;margin:12px 0 4px;flex-wrap:wrap}
+.media-tabs button{font-weight:650;padding:10px 20px;border-radius:8px;border:1px solid var(--divider-color,#ccc);background:var(--card-background-color,#fff);color:var(--primary-text-color,#333);cursor:pointer}
+.media-tabs button[aria-selected="true"]{background:var(--primary-color,#1976d2);color:white;border-color:var(--primary-color,#1976d2)}
+.music-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,350px);gap:16px;align-items:start}
+.music-playlist{border:1px solid var(--divider-color,#ddd);border-radius:8px;padding:12px;background:var(--card-background-color,#fff)}
+.music-playlist h2{font-size:16px;margin:0 0 10px}
+.music-playlist select{max-width:100%;min-width:130px}
+.music-playlist-actions{display:flex;flex-wrap:wrap;gap:6px;margin:9px 0}
+.music-pl-items{max-height:420px;overflow:auto;list-style:none;padding:0;margin:0}
+.music-pl-items li{display:flex;gap:6px;align-items:center;border-top:1px solid var(--divider-color,#eee);padding:6px 0}
+.music-pl-items li .pltitle{flex:1;min-width:0;overflow-wrap:anywhere;font-size:12px}
+.music-pl-items .button{padding:3px 6px;min-height:27px}
+.music-player{position:sticky;bottom:0;background:var(--card-background-color,#fff);border-top:1px solid var(--divider-color,#ddd);padding:12px 16px;box-shadow:0 -2px 7px #0001;z-index:3}
+.music-player audio{width:100%;margin-top:6px;min-height:42px}
+.music-player-controls{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.music-player-controls .now{flex:1;min-width:170px;overflow-wrap:anywhere;font-size:13px}
+.music-buttons{display:flex;gap:6px;flex-wrap:wrap}
+.music-buttons button{padding:5px 9px;min-height:30px}
+.music-controls{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.music-controls input,.music-controls select{max-width:100%;border:1px solid var(--divider-color,#ddd);border-radius:7px;padding:8px;background:var(--card-background-color,#fff);color:var(--primary-text-color,#222);min-height:38px}
+.music-controls input[type=search]{flex:1 1 220px}
+.music-controls input[type=number]{max-width:88px}
+.music-controls select{max-width:180px}
+.music-muted{color:var(--secondary-text-color,#777);font-size:12px}
+@media(max-width:980px){.music-layout{grid-template-columns:minmax(0,1fr)}}
 </style>
 <main>
- <header><div><h1>Hoffmann Video-Manager</h1><div class="meta muted">Version 1.0.5 · Home Assistant · Filme aus „Meine Medien“ · NFO-Zusatzdateien</div></div>
- <div class="header-actions"><button type="button" id="random" class="button" disabled title="Zufallsfilm aus den aktuellen Such- und Filterergebnissen auswählen">🎲 Zufallsfilm</button><button type="button" id="scan" class="button">↻ Filme neu einlesen</button></div></header>
+ <header><div><h1>Hoffmann Medien-Manager</h1><div class="meta muted">Version 1.0.6 · Home Assistant · Videos und Musik aus „Meine Medien“</div></div>
+ <div class="header-actions" id="videoHeaderActions"><button type="button" id="random" class="button" disabled title="Zufallsfilm aus den aktuellen Such- und Filterergebnissen auswählen">🎲 Zufallsfilm</button><button type="button" id="scan" class="button">↻ Filme neu einlesen</button></div></header>
+ <nav class="media-tabs" role="tablist" aria-label="Medienart"><button type="button" id="tabVideo" role="tab" aria-selected="true">🎬 Videos</button><button type="button" id="tabMusic" role="tab" aria-selected="false">♫ Musik</button><a class="button" href="/" title="Zurück zum Home-Assistant-Dashboard">⌂ Dashboard</a></nav>
+ <section id="videoSection" role="tabpanel">
  <div id="status" class="status muted" role="status">Katalog wird geladen …</div>
  <div class="toolbar">
   <input type="search" id="search" aria-label="Film suchen" placeholder="Film suchen (Titel, Jahr, Genre, Darsteller, Ordner) …" autocomplete="off">
@@ -123,11 +173,47 @@ video{display:block;width:min(1200px,96vw);max-height:calc(100vh - 130px);backgr
  <div id="count" class="count"></div>
  <div class="table-wrap"><table><thead><tr><th>Film</th><th>Jahr</th><th class="hide-sm">Genre</th><th>Bewertung</th><th class="hide-sm">Laufzeit</th><th class="hide-sm">Ordner</th><th style="text-align:right">Aktion</th></tr></thead><tbody id="rows"></tbody></table><div id="empty" class="empty" hidden>Keine Filme gefunden.</div></div>
  <div class="paging" id="paging"><button type="button" id="prev" class="button">← Zurück</button><span id="pageinfo"></span><button type="button" id="next" class="button">Weiter →</button></div>
+ </section>
+ <section id="musicSection" role="tabpanel" hidden>
+ <div class="header-actions" style="justify-content:flex-end;margin:9px 0"><button type="button" id="musicRandom" class="button">🎲 Zufallstitel</button><button type="button" id="musicScan" class="button">↻ Musik neu einlesen</button></div>
+ <div id="musicStatus" class="status muted" role="status">Musikbibliothek wird beim ersten Öffnen geladen …</div>
+ <div class="music-controls">
+  <input type="search" id="musicSearch" placeholder="Titel, Interpret, Album oder Ordner suchen …" aria-label="Musik suchen">
+  <select id="musicArtist" aria-label="Interpret"><option value="">Alle Interpreten</option></select>
+  <select id="musicGenre" aria-label="Musikgenre"><option value="">Alle Genres</option></select>
+  <select id="musicDance" aria-label="Tanzart"><option value="">Alle Tanzarten</option></select>
+  <label class="music-muted">BPM von <input id="musicBpmMin" type="number" min="0" max="400" placeholder="0" aria-label="BPM mindestens"></label>
+  <label class="music-muted">bis <input id="musicBpmMax" type="number" min="0" max="400" placeholder="400" aria-label="BPM höchstens"></label>
+  <select id="musicRating" aria-label="Mindestbewertung"><option value="">Alle Bewertungen</option><option value="rated">Mit Bewertung</option><option value="3">Ab 3 Sternen</option><option value="4">Ab 4 Sternen</option><option value="5">5 Sterne</option></select>
+  <select id="musicSort" aria-label="Musik sortieren"><option value="title">Titel A–Z</option><option value="artist">Interpret</option><option value="album">Album</option><option value="year">Jahr (neu zuerst)</option><option value="bpm">BPM</option><option value="rating">Bewertung</option></select>
+ </div>
+ <div class="music-layout">
+  <div>
+   <div id="musicCount" class="count"></div>
+   <div class="table-wrap"><table><thead><tr><th>Titel / Interpret</th><th class="hide-sm">Album</th><th class="hide-sm">Tanz / BPM</th><th>Bew.</th><th class="hide-sm">Dauer</th><th style="text-align:right">Aktion</th></tr></thead><tbody id="musicRows"></tbody></table><div id="musicEmpty" class="empty" hidden>Keine Musiktitel gefunden. Musikordner und Filter prüfen.</div></div>
+   <div class="paging" id="musicPaging"><button type="button" id="musicPrev" class="button">← Zurück</button><span id="musicPageInfo"></span><button type="button" id="musicNext" class="button">Weiter →</button></div>
+  </div>
+  <aside class="music-playlist"><h2>Playlists</h2><div class="music-controls"><select id="playlistSelect" aria-label="Playlist auswählen"></select></div>
+   <div class="music-playlist-actions"><button type="button" id="playlistNew" class="button">＋ Neu</button><button type="button" id="playlistRename" class="button">Umbenennen</button><button type="button" id="playlistDelete" class="button">Löschen</button><button type="button" id="playlistClear" class="button">Leeren</button></div>
+   <div class="music-playlist-actions"><button type="button" id="playlistPlay" class="button primary">▶ Playlist abspielen</button></div>
+   <div id="playlistCount" class="music-muted"></div><ol class="music-pl-items" id="playlistRows"></ol>
+   <p class="music-muted">Playlists werden zentral in Home Assistant gespeichert und sind für angemeldete HA-Benutzer gemeinsam sichtbar. Quelldateien bleiben unverändert.</p>
+  </aside>
+ </div>
+ </section>
 </main>
+<div id="musicDock" class="music-player" hidden>
+ <div class="music-player-controls"><strong class="now" id="musicNow">Keine Musik ausgewählt</strong><div class="music-buttons"><button type="button" class="button" id="musicBack">⏮</button><button type="button" class="button" id="musicPlayPause">▶/⏸</button><button type="button" class="button" id="musicForward">⏭</button><button type="button" class="button" id="musicShuffle">🔀 Aus</button><button type="button" class="button" id="musicRepeat">🔁 Aus</button><button type="button" class="button" id="musicStop">■ Stopp</button></div></div>
+ <audio id="audio" controls preload="metadata"></audio><div id="musicPlayerError" class="music-muted" role="status"></div>
+</div>
 <dialog id="details"><h2 id="detailTitle"></h2><dl class="detail" id="detailFields"></dl><div class="plot" id="detailPlot"></div><div class="detail-foot"><a id="imdbLink" target="_blank" rel="noopener noreferrer" hidden>IMDb öffnen</a><button type="button" class="button primary" id="detailPlay">▶ Abspielen</button><button type="button" class="button" id="detailClose">Schließen</button></div></dialog>
 <div id="overlay" class="overlay" hidden><div class="playerbar"><strong id="playerTitle"></strong><button type="button" id="playerClose">✕ Schließen</button></div><video id="player" controls playsinline preload="metadata"></video><div id="playerror" class="playerror"></div></div>`;
     this._ready = true;
     this.$ = (id) => s.getElementById(id);
+    this.$('tabVideo').addEventListener('click',()=>this._switchTab('video'));
+    this.$('tabMusic').addEventListener('click',()=>this._switchTab('musik'));
+    this._initMusic();
+    this._switchTab(this._activeTab, false);
     this.$('scan').addEventListener('click',()=>void this._load(true));
     this.$('search').addEventListener('input',()=>this._applyFilters());
     this.$('genre').addEventListener('change',()=>this._applyFilters());
@@ -383,5 +469,285 @@ video{display:block;width:min(1200px,96vw);max-height:calc(100vh - 130px);backgr
     this.$('overlay').hidden=true;
     this.$('playerror').textContent='';
   }
+  _switchTab(tab, updateAddress=true) {
+    this._activeTab=tab==='musik'?'musik':'video';
+    this.$('videoSection').hidden=this._activeTab!=='video';
+    this.$('videoHeaderActions').hidden=this._activeTab!=='video';
+    this.$('musicSection').hidden=this._activeTab!=='musik';
+    this.$('tabVideo').setAttribute('aria-selected',String(this._activeTab==='video'));
+    this.$('tabMusic').setAttribute('aria-selected',String(this._activeTab==='musik'));
+    if(updateAddress){
+      try{
+        const url=new URL(window.location.href);
+        if(this._activeTab==='musik')url.searchParams.set('tab','musik');
+        else url.searchParams.delete('tab');
+        window.history.replaceState(window.history.state,'',url.pathname+url.search+url.hash);
+      }catch{}
+    }
+    if(this._activeTab==='musik'&&!this._musicLoaded&&this._hass)void this._loadMusic(false);
+  }
+  _initMusic() {
+    const watched=['musicSearch','musicArtist','musicGenre','musicDance','musicBpmMin','musicBpmMax','musicRating','musicSort'];
+    watched.forEach(id=>this.$(id).addEventListener(['musicSearch','musicBpmMin','musicBpmMax'].includes(id)?'input':'change',()=>this._filterMusic()));
+    this.$('musicScan').addEventListener('click',()=>void this._loadMusic(true));
+    this.$('musicRandom').addEventListener('click',()=>{
+      if(!this._musicFiltered.length)return;
+      const track=this._musicFiltered[Math.floor(Math.random()*this._musicFiltered.length)];
+      void this._startMusic(track,this._musicFiltered.map(x=>x.id));
+    });
+    this.$('musicBack').addEventListener('click',()=>this._nextMusic(-1));
+    this.$('musicForward').addEventListener('click',()=>this._nextMusic(1));
+    this.$('musicPlayPause').addEventListener('click',()=>{
+      const a=this.$('audio');if(!a.src)return;
+      if(a.paused)void a.play().catch(e=>this._musicMessage('Wiedergabe: '+e.message,true));else a.pause();
+    });
+    this.$('musicStop').addEventListener('click',()=>this._stopMusic());
+    this.$('musicShuffle').addEventListener('click',()=>{
+      this._musicShuffle=!this._musicShuffle;
+      this.$('musicShuffle').textContent=this._musicShuffle?'🔀 An':'🔀 Aus';
+      this.$('musicShuffle').setAttribute('aria-pressed',String(this._musicShuffle));
+    });
+    this.$('musicRepeat').addEventListener('click',()=>{
+      this._musicRepeat=({off:'all',all:'one',one:'off'})[this._musicRepeat];
+      this.$('musicRepeat').textContent=({off:'🔁 Aus',all:'🔁 Alle',one:'🔂 Titel'})[this._musicRepeat];
+    });
+    this.$('audio').addEventListener('ended',()=>{
+      if(this._musicRepeat==='one'){this.$('audio').currentTime=0;void this.$('audio').play();}
+      else this._nextMusic(1,true);
+    });
+    this.$('audio').addEventListener('error',()=>{
+      const el=this.$('musicPlayerError');
+      if(this.$('audio').getAttribute('src'))el.textContent='Audio konnte nicht abgespielt werden. Dateiformat/Codec oder Medienfreigabe prüfen.';
+    });
+    this.$('audio').addEventListener('loadeddata',()=>this.$('musicPlayerError').textContent='');
+    this.$('musicPrev').addEventListener('click',()=>{this._musicPage=Math.max(0,this._musicPage-1);this._renderMusicRows();});
+    this.$('musicNext').addEventListener('click',()=>{this._musicPage+=1;this._renderMusicRows();});
+    this.$('playlistSelect').addEventListener('change',()=>{this._musicPlaylistId=this.$('playlistSelect').value;this._renderMusicPlaylist();});
+    this.$('playlistNew').addEventListener('click',async()=>{
+      const name=window.prompt('Name der neuen Playlist:','Neue Playlist');
+      if(name===null||!name.trim())return;
+      await this._musicPlaylistAction('create',{name:name.trim()});
+      const created=this._musicPlaylists[this._musicPlaylists.length-1];
+      if(created){this._musicPlaylistId=created.id;this._renderMusicPlaylist();}
+    });
+    this.$('playlistRename').addEventListener('click',async()=>{
+      const current=this._currentMusicPlaylist();if(!current)return;
+      const name=window.prompt('Playlist umbenennen:',current.name);
+      if(name===null||!name.trim())return;
+      await this._musicPlaylistAction('rename',{name:name.trim()});
+    });
+    this.$('playlistDelete').addEventListener('click',async()=>{
+      const current=this._currentMusicPlaylist();
+      if(!current||!window.confirm(`Playlist „${current.name}“ wirklich entfernen? Die Musikdateien bleiben bestehen.`))return;
+      await this._musicPlaylistAction('delete');
+      this._musicPlaylistId=this._musicPlaylists[0]?.id||'';
+      this._renderMusicPlaylist();
+    });
+    this.$('playlistClear').addEventListener('click',async()=>{
+      if(!this._currentMusicPlaylist()||!window.confirm('Alle Titel aus dieser Playlist entfernen? Musikdateien bleiben unverändert.'))return;
+      await this._musicPlaylistAction('clear');
+    });
+    this.$('playlistPlay').addEventListener('click',()=>{
+      const items=(this._currentMusicPlaylist()?.track_ids||[]).filter(id=>this._musicById.has(id));
+      if(!items.length){this._musicMessage('Diese Playlist enthält keine aktuell verfügbaren Titel.',true);return;}
+      const ids=this._musicShuffle?[...items].sort(()=>Math.random()-.5):items;
+      void this._startMusic(this._musicById.get(ids[0]),ids);
+    });
+  }
+  _musicMessage(text,error=false) {
+    const node=this.$('musicStatus');
+    node.textContent=text;node.className=error?'status error':'status muted';
+  }
+  async _loadMusic(refresh) {
+    if(!this._hass||this._musicBusy)return;
+    this._musicBusy=true;
+    this.$('musicScan').disabled=true;
+    this._musicMessage(refresh?'Musikordner und .music.json werden neu gelesen …':'Musikkatalog wird geladen …');
+    try{
+      const data=await this._hass.connection.sendMessagePromise({type:'hoffmann_video_ha/music',refresh:!!refresh});
+      if(!data.configured){
+        this._musicLoaded=true;
+        this._musicLibrary=[];this._musicById.clear();this._musicFiltered=[];
+        this._musicMessage('Musik noch nicht eingerichtet. Bitte music_root in der configuration.yaml auf den Home-Assistant-Medienordner setzen und Home Assistant neu starten.');
+        this._renderMusicRows();return;
+      }
+      if(!Array.isArray(data.tracks))throw Error('Ungültiger Musikkatalog');
+      this._musicLibrary=data.tracks;
+      this._musicById=new Map(this._musicLibrary.map(t=>[t.id,t]));
+      this._musicLoaded=true;
+      this._refreshMusicSelections();
+      this._filterMusic();
+      const stamp=data.scanned_at?new Date(data.scanned_at).toLocaleString('de-DE'):'unbekannt';
+      const warnings=data.errors?.length?' · '+data.errors.slice(0,2).join(' | '):'';
+      this._musicMessage(`${data.count} Titel · Zusatzdateien: ${data.sidecar_count} · Katalog vom ${stamp}${warnings}`);
+      await this._loadMusicPlaylists();
+    }catch(e){this._musicMessage(`Musikkatalog nicht verfügbar: ${e?.message||e}. music_root und Samba-Freigabe prüfen.`,true);}
+    finally{this._musicBusy=false;this.$('musicScan').disabled=false;}
+  }
+  _refreshMusicSelections(){
+    const fields=[['musicArtist','artist','Alle Interpreten'],['musicGenre','genre','Alle Genres'],['musicDance','dance','Alle Tanzarten']];
+    for(const [id,key,label] of fields){
+      const box=this.$(id),old=box.value;
+      const values=[...new Set(this._musicLibrary.map(t=>String(t[key]||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'de'));
+      box.replaceChildren(new Option(label,''));
+      for(const text of values)box.add(new Option(text,text));
+      if(values.includes(old))box.value=old;
+    }
+  }
+  _filterMusic(){
+    const q=this.$('musicSearch').value.trim().toLocaleLowerCase('de');
+    const artist=this.$('musicArtist').value,genre=this.$('musicGenre').value,dance=this.$('musicDance').value;
+    const min=Number(this.$('musicBpmMin').value)||0,max=Number(this.$('musicBpmMax').value)||0;
+    const rating=this.$('musicRating').value,sort=this.$('musicSort').value;
+    this._musicFiltered=this._musicLibrary.filter(t=>{
+      if(q&&![t.title,t.artist,t.album,t.year,t.folder,t.filename].join(' ').toLocaleLowerCase('de').includes(q))return false;
+      if(artist&&t.artist!==artist)return false;
+      if(genre&&t.genre!==genre)return false;
+      if(dance&&t.dance!==dance)return false;
+      if(min&&!(Number(t.bpm)>=min))return false;
+      if(max&&!(Number(t.bpm)>0&&Number(t.bpm)<=max))return false;
+      if(rating==='rated'&&!(Number(t.rating)>0))return false;
+      if(rating!==''&&rating!=='rated'&&!(Number(t.rating)>=Number(rating)))return false;
+      return true;
+    });
+    const cmp=(a,b)=>String(a||'').localeCompare(String(b||''),'de',{numeric:true,sensitivity:'base'});
+    this._musicFiltered.sort((a,b)=>{
+      switch(sort){
+        case 'artist':return cmp(a.artist,b.artist)||cmp(a.title,b.title);
+        case 'album':return cmp(a.album,b.album)||cmp(a.title,b.title);
+        case 'year':return Number(b.year||0)-Number(a.year||0)||cmp(a.title,b.title);
+        case 'bpm':return Number(a.bpm||999)-Number(b.bpm||999)||cmp(a.title,b.title);
+        case 'rating':return Number(b.rating||0)-Number(a.rating||0)||cmp(a.title,b.title);
+        default:return cmp(a.title,b.title);
+      }
+    });
+    this._musicPage=0;
+    this._renderMusicRows();
+  }
+  _renderMusicRows(){
+    const rows=this.$('musicRows');rows.replaceChildren();
+    const pageCount=Math.max(1,Math.ceil(this._musicFiltered.length/this._musicPageSize));
+    this._musicPage=Math.min(this._musicPage,pageCount-1);
+    const start=this._musicPage*this._musicPageSize;
+    const tracks=this._musicFiltered.slice(start,start+this._musicPageSize);
+    const fragment=document.createDocumentFragment();
+    for(const t of tracks){
+      const tr=this._node('tr');
+      const title=this._node('td');title.append(this._node('div','name',t.title||t.filename));
+      title.append(this._node('div','sub',`${t.artist||'Interpret unbekannt'} · ${t.extension?.replace('.','').toUpperCase()||''}`));tr.append(title);
+      tr.append(this._node('td','hide-sm',t.album||'–'));
+      tr.append(this._node('td','hide-sm',`${t.dance||'–'} · ${t.bpm?`${t.bpm} BPM`:'BPM –'}`));
+      tr.append(this._node('td','nowrap',t.rating?`${t.rating}/5`:'–'));
+      tr.append(this._node('td','hide-sm nowrap',t.duration_seconds?`${Math.ceil(Number(t.duration_seconds)/60)} min`:'–'));
+      const actionCell=this._node('td');
+      const actions=this._node('div','actions');
+      const play=this._node('button','button primary tiny','▶');play.type='button';play.title='Titel abspielen';
+      play.addEventListener('click',()=>void this._startMusic(t,this._musicFiltered.map(x=>x.id)));
+      const add=this._node('button','button tiny','＋ Liste');add.type='button';add.title='Zur ausgewählten Playlist hinzufügen';
+      add.addEventListener('click',()=>void this._musicPlaylistAction('add',{track_id:t.id}));
+      actions.append(play,add);actionCell.append(actions);tr.append(actionCell);fragment.append(tr);
+    }
+    rows.append(fragment);
+    this.$('musicEmpty').hidden=this._musicFiltered.length>0;
+    this.$('musicCount').textContent=`${this._musicFiltered.length.toLocaleString('de-DE')} von ${this._musicLibrary.length.toLocaleString('de-DE')} Titeln`;
+    this.$('musicRandom').disabled=!this._musicFiltered.length;
+    this.$('musicPaging').hidden=pageCount===1;
+    this.$('musicPageInfo').textContent=`Seite ${this._musicPage+1} von ${pageCount}`;
+    this.$('musicPrev').disabled=this._musicPage===0;
+    this.$('musicNext').disabled=this._musicPage>=pageCount-1;
+  }
+  async _loadMusicPlaylists(){
+    try{
+      const result=await this._hass.connection.sendMessagePromise({type:'hoffmann_video_ha/playlists',action:'list'});
+      this._musicPlaylists=Array.isArray(result?.playlists)?result.playlists:[];
+      this._renderMusicPlaylist();
+    }catch(e){this._musicMessage('Playlists konnten nicht geladen werden: '+(e?.message||e),true);}
+  }
+  _currentMusicPlaylist(){return this._musicPlaylists.find(p=>p.id===this._musicPlaylistId)||this._musicPlaylists[0];}
+  _renderMusicPlaylist(){
+    const select=this.$('playlistSelect');select.replaceChildren();
+    for(const p of this._musicPlaylists)select.add(new Option(`${p.name} (${p.track_ids?.length||0})`,p.id));
+    const selected=this._currentMusicPlaylist();
+    if(selected){this._musicPlaylistId=selected.id;select.value=selected.id;}
+    const ids=selected?.track_ids||[];
+    const seconds=ids.reduce((total,id)=>total+Math.max(0,Number(this._musicById.get(id)?.duration_seconds)||0),0);
+    const duration=seconds?` · ${Math.floor(seconds/3600)} h ${Math.floor(seconds%3600/60)} min`:'';
+    this.$('playlistCount').textContent=`${ids.length} Titel in Playlist${duration}${ids.some(x=>!this._musicById.has(x))?' · einige Dateien nicht im aktuellen Katalog':''}`;
+    const list=this.$('playlistRows');list.replaceChildren();
+    for(let index=0;index<Math.min(300,ids.length);index++){
+      const t=this._musicById.get(ids[index]);
+      const li=this._node('li');const label=this._node('span','pltitle',`${index+1}. ${t?`${t.title} – ${t.artist||''}`:'[Datei fehlt]'}`);
+      const play=this._node('button','button tiny','▶');play.title='Ab hier wiedergeben';
+      play.addEventListener('click',()=>{if(t)void this._startMusic(t,ids.filter(x=>this._musicById.has(x)));});
+      const up=this._node('button','button tiny','↑');up.title='Nach oben';up.disabled=index===0;
+      up.addEventListener('click',()=>void this._musicPlaylistAction('move',{index,direction:-1}));
+      const down=this._node('button','button tiny','↓');down.title='Nach unten';down.disabled=index>=ids.length-1;
+      down.addEventListener('click',()=>void this._musicPlaylistAction('move',{index,direction:1}));
+      const del=this._node('button','button tiny','✕');del.title='Aus Playlist entfernen';
+      del.addEventListener('click',()=>void this._musicPlaylistAction('remove',{index}));
+      li.append(label,play,up,down,del);list.append(li);
+    }
+    if(ids.length>300)list.append(this._node('li','music-muted',`… weitere ${ids.length-300} Titel (bis 300 in der Ansicht)`));
+    this.$('playlistDelete').disabled=this._musicPlaylists.length<=1;
+    this.$('playlistPlay').disabled=!ids.some(x=>this._musicById.has(x));
+  }
+  async _musicPlaylistAction(action,args={}){
+    if(!this._hass)return;
+    try{
+      const result=await this._hass.connection.sendMessagePromise({
+        type:'hoffmann_video_ha/playlists',action,playlist_id:this._musicPlaylistId,...args
+      });
+      if(!Array.isArray(result?.playlists))throw Error('Ungültige Playlist-Antwort');
+      this._musicPlaylists=result.playlists;
+      this._renderMusicPlaylist();
+    }catch(e){this._musicMessage(`Playlist: ${e?.message||e}`,true);}
+  }
+  async _startMusic(track,queueIds){
+    if(!track)return;
+    this._musicPlayRequest++;
+    const serial=this._musicPlayRequest;
+    try{
+      const result=await this._hass.connection.sendMessagePromise({type:'media_source/resolve_media',media_content_id:track.media_source_id});
+      if(serial!==this._musicPlayRequest)return;
+      if(!result?.url)throw Error('Home Assistant hat keinen Musiklink geliefert');
+      const url=new URL(result.url,window.location.href);
+      if(url.origin!==window.location.origin)throw Error('Die Audioadresse liegt außerhalb von Home Assistant');
+      const audio=this.$('audio');
+      this._musicQueue=Array.isArray(queueIds)&&queueIds.length?queueIds:[track.id];
+      this._musicQueueIndex=this._musicQueue.indexOf(track.id);
+      this._musicPlayingId=track.id;
+      this.$('musicNow').textContent=`♫ ${track.title} – ${track.artist||'Interpret unbekannt'}`;
+      this.$('musicDock').hidden=false;
+      this.$('musicPlayerError').textContent='';
+      audio.src=url.href;audio.load();
+      try{await audio.play();}catch{this.$('musicPlayerError').textContent='Falls der Browser die automatische Wiedergabe blockiert, bitte direkt auf ▶ im Player klicken.';}
+    }catch(e){this._musicMessage(`Titel konnte nicht gestartet werden: ${e?.message||e}`,true);}
+  }
+  _nextMusic(direction,fromEnded=false){
+    if(!this._musicQueue.length)return;
+    const list=this._musicQueue.filter(id=>this._musicById.has(id));
+    if(!list.length)return;
+    const current=list.indexOf(this._musicPlayingId);
+    let next;
+    if(this._musicShuffle&&direction>0&&list.length>1){
+      next=Math.floor(Math.random()*(list.length-1));if(next>=current)next++;
+    }else{
+      next=current+direction;
+      if(next<0)next=list.length-1;
+      if(next>=list.length){
+        if(fromEnded&&this._musicRepeat==='off'){this._stopMusic();return;}
+        next=0;
+      }
+    }
+    void this._startMusic(this._musicById.get(list[next]),list);
+  }
+  _stopMusic(){
+    this._musicPlayRequest++;
+    const audio=this.$('audio');audio.pause();audio.removeAttribute('src');audio.load();
+    this.$('musicNow').textContent='Keine Musik ausgewählt';
+    this.$('musicDock').hidden=true;
+    this._musicPlayingId='';
+  }
+
 }
 if(!customElements.get('hoffmann-video-ha-panel'))customElements.define('hoffmann-video-ha-panel',HoffmannVideoHAPanel);

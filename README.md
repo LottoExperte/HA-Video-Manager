@@ -1,21 +1,21 @@
-# Hoffmann Video-Manager für Home Assistant
+# Hoffmann Medien-Manager für Home Assistant
 
-Eine schlanke, bildfreie Videothek für Home Assistant. Version **1.0.4** (Testversion).
+Eine schlanke, bildfreie Video- und Musikbibliothek für Home Assistant. Version **1.0.6** (Testversion).
 
-Diese Integration liest vorhandene Filmdateien und die zugehörigen XML-NFO-Dateien aus einer bereits in Home Assistant eingebundenen Medienfreigabe. Die Pflege und Aktualisierung der Filmdaten erfolgt weiterhin im **Hoffmann Video-Manager**.
+Diese Integration liest Videodateien mit XML-NFO und optional Musikdateien mit `.music.json` aus bestehenden Home-Assistant-Medienfreigaben. Die Filmdaten werden weiterhin im **Hoffmann Video-Manager**, die Musikmetadaten im **Hoffmann Musik-Manager** gepflegt.
 
 - **Keine KI-Abfragen, keine Cover, kein eigener Benutzer-Login**
 - Schnelle Tabelle mit Suche, Filtern und Sortierung; **ausschließlich Videodateien als Listeneinträge**
 - **Dateiformat-Auswahl mit Häkchen:** AVI, MPG/MPEG, MP4, MKV, TS, **MOV** und weitere vorhandene Formate; alle Formate beim ersten Start aktiviert, Auswahl bleibt im jeweiligen Browser gespeichert
 - **Bewertungsfilter:** alle, nur bewertete, unbewertete oder Filme ab 5,0 bis 9,5 Punkten; zusätzlich Bewertungsquelle „Nur IMDb“ oder „Ohne KI-Schätzungen“. Bewertung absteigend sortieren bleibt möglich
-- **Laufzeitfilter:** Bis 45, 60, 75, **90** oder 120 Minuten, über 90 Minuten und „Laufzeit unbekannt“; nur bekannte Laufzeiten kommen in die „bis“-Filter, 90:00 ist eingeschlossen. Sortierung nach kurzer Laufzeit verfügbar.
+- **Laufzeitfilter:** feste Bereiche **0–30, 30–60, 60–90, 90–180, über 180 Minuten** und „Laufzeit unbekannt“. Filme ohne Laufzeit werden aus den Zahlenbereichen ausgeschlossen. Sortierung nach Laufzeit bleibt verfügbar.
 - **Zufallsfilm:** Wählt aus **allen aktuellen Such- und Filterergebnissen**, nicht nur aus der sichtbaren Tabellenseite. Zunächst erscheinen die Filmdetails; die Wiedergabe startet erst über den separaten Knopf **„Abspielen“**.
 - **Filmtitel statt Dateiname:** Titel aus der passenden NFO wird in Tabelle, Suche und Wiedergabe angezeigt; Dateiname nur als Ersatz, wenn kein NFO-Titel vorliegt. Im Detailfenster steht die Titelquelle.
 - **Katalogbereinigung:** Versteckte Dateien wie `._Alles steht Kopf.mpg` und Videodateien **unter 1 MB** werden ignoriert. Die Mindestgröße ist optional in `configuration.yaml` einstellbar.
 - **Neu einlesen entfernt alte Katalogeinträge:** Umbenannte, gelöschte, ausgeblendete oder zu kleine Videos erscheinen nach dem Scan nicht mehr. **Auf dem Datenträger werden keinerlei Dateien gelöscht.** Die Anzahl entfernter Katalogeinträge wird gemeldet.
 - NFO: Titel, Jahr, Genre, Inhalt, Regie, Darsteller, Laufzeit, IMDb-ID, IMDb-Bewertung, gekennzeichnete KI-Schätzung, Favoriten und Gesehen-Status
 - Filme direkt im Home-Assistant-Browser starten (über `media_source/resolve_media`)
-- **Videos und NFO-Dateien werden ausschließlich gelesen, niemals verändert**
+- **Videos, Musik, NFO- und `.music.json`-Dateien werden ausschließlich gelesen, niemals verändert**
 - Zentrale Katalog-Zwischenspeicherung in Home Assistant; manuell neu einlesen
 
 ## Zusammenspiel mit dem Video-Manager von Hoffmann Software
@@ -46,11 +46,62 @@ hoffmann_video_ha:
   media_root: /media/Videorecorder/Backup/Video
 ```
 
-6. Home Assistant **neu starten** und den Seitenleisteneintrag **Video-Manager** öffnen. Beim ersten Aufruf wird die Filmliste gescannt.
+6. Home Assistant **neu starten** und den Seitenleisteneintrag **Medien-Manager** öffnen. Beim ersten Aufruf wird die Filmliste gescannt; der Musikkatalog wird beim ersten Öffnen des Musik-Tabs geladen.
 
 **Wichtig:** `/media/Videorecorder/Backup/Video` ist der Dateisystempfad; `/media/local/...` ist dagegen der Browser-URL-Pfad. `local` gehört normalerweise **nicht** in `media_root`.
 
 Wenn dieselbe Integration bereits manuell unter `/config/custom_components/hoffmann_video_ha` installiert wurde, vor einem Wechsel zu Marketplace-Konfiguration und Home Assistant sichern, und keine zweite Kopie parallel installieren. Der Marketplace verwaltet dieselben Integrationsdateien.
+
+
+## Musik und Playlists – neu ab V1.0.6
+
+Der zweite Tab **„♫ Musik“** bietet eine kompakte Musikbibliothek ohne Albumcover. Unterstützte Dateiformate: MP3, M4A, AAC, FLAC, OGG/OGA, OPUS, WAV, WMA, AIFF, ALAC, MP2, MKA und WEBM. Es werden keine Musikdateien konvertiert. Die Wiedergabe hängt vom jeweiligen Browser-Codec ab.
+
+**Wichtig: Die Musikfreigabe ist optional.** Sie muss Home Assistant als Medienordner zur Verfügung stehen (wie bisher die Videos). Zum bisherigen Video-Abschnitt in `/config/configuration.yaml` den passenden Musikpfad ergänzen:
+
+```yaml
+hoffmann_video_ha:
+  media_root: /media/Videorecorder/Backup/Video
+  music_root: /media/Videorecorder/Backup/Musik
+```
+
+`/media/Videorecorder/Backup/Musik` ist nur ein **Beispiel**. Den tatsächlichen Mount-Pfad deiner Musikfreigabe in Home Assistant verwenden; unter Einstellungen → System → Speicher kann eine weitere Samba-Freigabe als Medien-Netzwerkspeicher eingebunden werden. **Kein `/media/local/`** in `music_root` eintragen. Die Integration startet weiterhin mit dem bisherigen Videoordner, auch wenn `music_root` nicht gesetzt ist; dann zeigt der Musik-Tab einen Konfigurationshinweis. Nach Änderung der YAML-Datei Home Assistant neu starten.
+
+Der bestehende PC-Musik-Manager V2.1 kann neben jedem Lied eine Datei mit dem gleichen Basisnamen und der Endung `.music.json` speichern:
+
+```text
+ABBA/Arrival/
+  01-Dancing Queen.mp3
+  01-Dancing Queen.music.json
+```
+
+Aus der `.music.json` werden Titel, Interpret, Album, Jahr, Genre, Tanzart, BPM, Laufzeit und die **Musikbewertung mit 1–5 Sternen** gelesen. Ohne Zusatzdatei verwendet das Programm den bereinigten Dateinamen; Interpret/Album werden gegebenenfalls aus dem Ordner abgeleitet. **In V1.0.6 werden keine MP3-ID3-Tags oder anderen Audio-Tags extra ausgelesen**: Bereits geschriebene `.music.json`-Dateien sind die zuverlässigste Austauschquelle. Wenn der Musik-Manager Änderungen nur in seiner Browserdatenbank hält, erscheinen diese erst nach Schreiben der `.music.json`-Dateien und „Musik neu einlesen“.
+
+Funktionen des Musik-Tabs:
+
+- Suche nach Titel, Interpret, Album, Jahr und Ordner; Filter nach Interpret, Genre, Tanzart, BPM-Bereich und Musikbewertung; Sortieren nach Titel, Interpret, Album, Jahr, BPM und Bewertung.
+- Browser-Wiedergabe mit Start/Pause, Zurück/Weiter, Zufallsmodus und Wiederholen (aus/alle/ein Titel). Der Audioplayer bleibt beim Wechsel zum Video-Tab sichtbar; beim Verlassen des Panels stoppt er.
+- **Mehrere Playlists:** erstellen, auswählen, umbenennen, löschen, Titel hinzufügen/entfernen und Reihenfolge per ↑/↓ verändern; Playlist abspielen.
+- **Zentrale Playlist-Speicherung in Home Assistant** unter `.storage/hoffmann_video_ha_playlists`, über die authentifizierte WebSocket-Verbindung. Dieselbe Playlist erscheint auf anderen Geräten; die Musikdateien selbst bleiben unverändert. Home-Assistant-Benutzerkonten sind die einzige Anmeldeschicht, es gibt **keine Trennung einzelner Playlists nach HA-Nutzern**.
+
+**Die Playlists des bisherigen PC-Musik-Managers liegen in dessen IndexedDB und werden nicht automatisch importiert.** Die HA-Playlists werden neu erstellt. Ein späterer M3U-/Playlist-Import ist eine mögliche weitere Funktion.
+
+## Kiosk-Modus / Dashboard-Schaltfläche
+
+Die Home-Assistant-Integration behält ihren bestehenden Seitenpfad `/hoffmann-video`, damit alte Lesezeichen funktionieren. Wenn die Kiosk-Ansicht Seitenleiste und Kopfzeile ausblendet, lege im Dashboard eine **Schaltflächenkarte** mit einer Navigationsaktion an:
+
+```yaml
+type: button
+name: Medien-Manager
+icon: mdi:multimedia
+tap_action:
+  action: navigate
+  navigation_path: /hoffmann-video
+```
+
+Für den direkten Einstieg in den Musik-Tab statt dessen `navigation_path: /hoffmann-video?tab=musik` verwenden. Zum Rückweg gibt es im Panel den Link **„⌂ Dashboard“**. Die Navigation verwendet immer die aktuelle Home-Assistant-Adresse – auch über deinen externen Zugang, **keine zusätzliche externe Video-/Musik-Domain** nötig.
+
+Eine normale Dashboard-Schaltfläche **öffnet** das integrierte Panel; die gesamte Paneloberfläche wird dadurch nicht als kleine Karte eingebettet. Ein echter vollständig eingebetteter Kartenmodus müsste später separat entwickelt werden.
 
 ## Dateiformate, MOV und TS-Aufnahmen
 
@@ -104,9 +155,9 @@ Die Integration bringt **keine separaten Benutzer- oder Filmfreigaben** mit. Sie
 
 Nicht alle Browser spielen MKV/AVI-Dateien oder darin enthaltene Codecs ab. Ein Dateiformatfehler ist kein Berechtigungsfehler.
 
-## Laufzeitfilter und Zufallsfilm (V1.0.4)
+## Laufzeitfilter und Zufallsfilm (V1.0.5)
 
-In der oberen Filterleiste **„Bis 90 Minuten“** wählen. Berücksichtigt werden nur Videos mit einer **bekannten Laufzeit** aus der zugehörigen NFO-Datei (`<runtime>` in Minuten oder `<hoffmann_video_manager><duration_seconds>` in Sekunden). **90:00 Minuten gehören dazu; 90:01 nicht mehr.** Ohne Laufzeitangabe werden Filme bei einer Minutenobergrenze ausgeblendet, damit kein unbekannt langer Film vorgeschlagen wird. Mit **„Laufzeit unbekannt“** lassen sich solche Filme gezielt finden. Der Video-Manager liest weiterhin keine Videodateien vollständig aus und führt keine FFmpeg-Analyse aus. Für korrekte Angaben die NFO-Dateien im PC-Video-Manager aktualisieren und danach **„Filme neu einlesen“**.
+In der oberen Filterleiste den Laufzeitbereich wählen: **0–30**, **30–60**, **60–90**, **90–180**, **über 180 Minuten** oder **„Laufzeit unbekannt“**. Die Grenzen sind absichtlich eindeutig: Ein Film von **30:00** Minuten gehört in 0–30, ein Film von **60:00** Minuten in 30–60, **90:00** in 60–90 und **180:00** in 90–180. Dadurch gibt es keine doppelten Treffer zwischen benachbarten Bereichen. Die Laufzeit stammt aus der NFO-Datei (`<runtime>` in Minuten oder `<hoffmann_video_manager><duration_seconds>` in Sekunden). Filme ohne Laufzeitangabe erscheinen nicht in den Zahlenbereichen; die Metadaten werden nicht automatisch recherchiert. Für fehlende Laufzeiten die NFO-Dateien im PC-Video-Manager aktualisieren und anschließend **„Filme neu einlesen“**.
 
 **„🎲 Zufallsfilm“** berücksichtigt sämtliche aktiven Filter (Laufzeit, Suchtext, Genre, Bewertungen, Formate, Favoriten usw.) und alle Ergebnisse über alle Tabellenseiten hinweg. Es erscheint zunächst das Infofenster mit **„▶ Abspielen“**; so wird in der Schule kein Film versehentlich sofort gestartet. Ein direkter zweiter Zufallstreffer wird nach Möglichkeit nicht wiederholt. Es werden keine Dateien verändert.
 
@@ -123,4 +174,4 @@ Weitere Versionen werden als Änderung im GitHub-Repository und **GitHub-Release
 - Wiedergabe funktioniert nur unter **Medien**: Fehlermeldung aus dem Video-Manager notieren; keine `authSig`-URLs, Zugangsdaten oder Tokens weitergeben.
 - NFO geändert: Im Panel **Filme neu einlesen** anklicken.
 
-**Status:** Python-Syntax, JavaScript-Syntax und NFO-/Scan-Tests lokal geprüft; ein End-to-End-Test in der konkreten Home-Assistant-Installation steht noch aus.
+**Status V1.0.6:** Python-/JavaScript-Syntax, NFO-Scan, `.music.json`-Scan, alte Video-Filter sowie Musikfilter und Playlist-UI in einem lokalen Testbrowser geprüft. Ein Live-Test auf dem Raspberry/Home Assistant und mit der echten Samba-Musikfreigabe steht noch aus.
